@@ -1,25 +1,32 @@
 import os
-import platform
-
-from django import get_version as django_version
-from django.shortcuts import render
-from django.utils import timezone
-
+from django.shortcuts import render, get_object_or_404
+from .models import Category, Product
+from django.db.models import Q
 
 def home(request):
-    """Render the landing screen with loader and environment details."""
-    host_name = request.get_host().lower()
-    agent_brand = "AppWizzy" if host_name == "appwizzy.com" else "Flatlogic"
-    now = timezone.now()
-
+    """Render the ShinaStore landing page with products and filters."""
+    query = request.GET.get('q')
+    category_slug = request.GET.get('category')
+    
+    categories = Category.objects.all()
+    products = Product.objects.all()
+    
+    if query:
+        products = products.filter(
+            Q(name__icontains=query) | Q(description__icontains=query)
+        )
+    
+    if category_slug:
+        category = get_object_or_404(Category, slug=category_slug)
+        products = products.filter(category=category)
+        
+    featured_products = Product.objects.filter(is_featured=True)[:4]
+    
     context = {
-        "project_name": "New Style",
-        "agent_brand": agent_brand,
-        "django_version": django_version(),
-        "python_version": platform.python_version(),
-        "current_time": now,
-        "host_name": host_name,
-        "project_description": os.getenv("PROJECT_DESCRIPTION", ""),
-        "project_image_url": os.getenv("PROJECT_IMAGE_URL", ""),
+        "categories": categories,
+        "products": products,
+        "featured_products": featured_products,
+        "current_category": category_slug,
+        "search_query": query or "",
     }
     return render(request, "core/index.html", context)
